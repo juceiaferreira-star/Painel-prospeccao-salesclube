@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Prospecção — Sales Clube InCompany</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f7f5;
+    --bg3: #f0efe9;
+    --text: #1a1a18;
+    --text2: #6b6a65;
+    --text3: #9b9a95;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --green: #1D9E75;
+    --green-dark: #0F6E56;
+    --green-light: #E1F5EE;
+    --green-text: #0F6E56;
+    --blue-light: #E6F1FB;
+    --blue-text: #185FA5;
+    --amber-light: #FAEEDA;
+    --amber-text: #854F0B;
+    --coral-light: #FAECE7;
+    --coral-text: #993C1D;
+    --purple-light: #EEEDFE;
+    --purple-text: #534AB7;
+    --red-light: #FCEBEB;
+    --red-text: #A32D2D;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --bg2: #252523;
+      --bg3: #2e2e2b;
+      --text: #f0efe9;
+      --text2: #a0a09a;
+      --text3: #6b6a65;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.18);
+      --green-light: #083b2a;
+      --green-text: #5DCAA5;
+      --blue-light: #0a1f35;
+      --blue-text: #85B7EB;
+      --amber-light: #2e1f05;
+      --amber-text: #FAC775;
+      --coral-light: #2e1005;
+      --coral-text: #F0997B;
+      --purple-light: #1a1740;
+      --purple-text: #AFA9EC;
+      --red-light: #2e0a0a;
+      --red-text: #F09595;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+  
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 260px; background: var(--bg); border-right: 0.5px solid var(--border); padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 1.5rem; flex-shrink: 0; }
+  .main { flex: 1; padding: 1.5rem; overflow-y: auto; max-width: 900px; }
+  
+  /* Sidebar */
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 .5rem; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .brand-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .brand-sub { font-size: 11px; color: var(--text2); }
+
+  .sidebar-section { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: .06em; text-transform: uppercase; padding: 0 .5rem; margin-bottom: .5rem; }
+  .sidebar-btn { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--radius); cursor: pointer; font-size: 13px; color: var(--text2); transition: all .15s; border: none; background: none; width: 100%; text-align: left; }
+  .sidebar-btn:hover { background: var(--bg2); color: var(--text); }
+  .sidebar-btn.active { background: var(--green-light); color: var(--green-text); font-weight: 500; }
+  .sidebar-btn i { font-size: 16px; }
+
+  .api-section { margin-top: auto; }
+  .api-box { background: var(--bg2); border-radius: var(--radius-lg); padding: 1rem; border: 0.5px solid var(--border); }
+  .api-label { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .5rem; }
+  .api-input { width: 100%; font-size: 12px; padding: 7px 10px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); font-family: monospace; }
+  .api-input:focus { outline: none; border-color: var(--green); }
+  .api-save { width: 100%; margin-top: .5rem; font-size: 12px; padding: 7px; border-radius: var(--radius); border: 0.5px solid var(--green); background: var(--green); color: #fff; cursor: pointer; font-weight: 500; }
+  .api-save:hover { background: var(--green-dark); }
+  .api-status { font-size: 11px; color: var(--text3); margin-top: .4rem; text-align: center; }
+  .api-status.ok { color: var(--green-text); }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .stat { background: var(--bg); border-radius: var(--radius); padding: .85rem 1rem; border: 0.5px solid var(--border); }
+  .stat-n { font-size: 22px; font-weight: 600; color: var(--text); }
+  .stat-l { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .stat-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
+
+  /* Toolbar */
+  .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px; }
+  .toolbar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .page-title { font-size: 16px; font-weight: 600; color: var(--text); }
+
+  /* Buttons */
+  .btn { font-size: 13px; padding: 8px 14px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg); cursor: pointer; color: var(--text); display: inline-flex; align-items: center; gap: 6px; transition: all .15s; white-space: nowrap; }
+  .btn:hover { background: var(--bg2); }
+  .btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.primary:hover { background: var(--green-dark); }
+  .btn.danger { color: var(--red-text); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sm { font-size: 12px; padding: 5px 10px; }
+
+  /* Select */
+  .fselect { font-size: 12px; padding: 6px 10px; border-radius: 20px; border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); cursor: pointer; }
+
+  /* Badges */
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 20px; white-space: nowrap; font-weight: 500; }
+  .b-novo { background: var(--green-light); color: var(--green-text); }
+  .b-contato { background: var(--blue-light); color: var(--blue-text); }
+  .b-prop { background: var(--amber-light); color: var(--amber-text); }
+  .b-neg { background: var(--coral-light); color: var(--coral-text); }
+  .b-ganho { background: var(--green-light); color: var(--green-text); }
+  .b-icp-forte { background: var(--green-light); color: var(--green-text); }
+  .b-icp-parcial { background: var(--amber-light); color: var(--amber-text); }
+  .b-icp-fora { background: var(--red-light); color: var(--red-text); }
+
+  /* Prospect list */
+  .prosp-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 1.5rem; }
+  .prosp-row { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: .85rem 1rem; cursor: pointer; transition: all .15s; }
+  .prosp-row:hover { border-color: var(--border2); }
+  .prosp-row.active { border-color: var(--green); border-width: 1px; }
+  .row-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+  .av-green { background: var(--green-light); color: var(--green-text); }
+  .av-blue { background: var(--blue-light); color: var(--blue-text); }
+  .av-amber { background: var(--amber-light); color: var(--amber-text); }
+  .av-coral { background: var(--coral-light); color: var(--coral-text); }
+  .av-purple { background: var(--purple-light); color: var(--purple-text); }
+  .row-info { flex: 1; min-width: 0; }
+  .row-name { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-role { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row-date { font-size: 11px; color: var(--text3); }
+
+  /* Detail panel */
+  .detail { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem; display: none; }
+  .detail.open { display: block; }
+  .dheader { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 1.25rem; }
+  .dav { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; flex-shrink: 0; }
+  .dtitle h2 { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .dtitle p { font-size: 13px; color: var(--text2); }
+  .dmeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 1.25rem; }
+  .mi { font-size: 12px; color: var(--text2); }
+  .mi span { color: var(--text); font-weight: 500; }
+  .divider { height: 0.5px; background: var(--border); margin: 1.25rem 0; }
+  .sec-label { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: .06em; text-transform: uppercase; margin-bottom: .75rem; }
+
+  /* ICP bar */
+  .icp-bar { display: flex; align-items: center; gap: 8px; padding: .6rem .85rem; background: var(--bg2); border-radius: var(--radius); margin-bottom: 1rem; }
+  .icp-bar span { font-size: 12px; color: var(--text2); }
+
+  /* AI tabs */
+  .ai-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .ai-tab { font-size: 12px; padding: 5px 12px; border-radius: 20px; border: 0.5px solid var(--border2); background: none; cursor: pointer; color: var(--text2); transition: all .15s; }
+  .ai-tab:hover { background: var(--bg2); color: var(--text); }
+  .ai-tab.active { background: var(--blue-light); color: var(--blue-text); border-color: transparent; }
+  .ai-tab.highlight { border-color: var(--green); color: var(--green-text); }
+  .ai-tab.highlight.active { background: var(--green-light); color: var(--green-text); }
+
+  /* AI output */
+  .ai-out { background: var(--bg2); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; font-size: 13px; line-height: 1.75; color: var(--text); min-height: 90px; border: 0.5px solid var(--border); }
+  .ai-out .placeholder { color: var(--text3); }
+  .ai-loading { display: none; align-items: center; gap: 8px; color: var(--text2); font-size: 13px; margin-top: .6rem; }
+  .ai-loading.show { display: flex; }
+  .spin { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--green); border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ai-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+
+  /* Notes */
+  .notes { width: 100%; padding: .75rem 1rem; font-size: 13px; border: 0.5px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-family: inherit; resize: vertical; line-height: 1.65; }
+  .notes:focus { outline: none; border-color: var(--green); }
+
+  /* Forms */
+  .form-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.5rem; display: none; }
+  .form-card.open { display: block; }
+  .fg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  .fg input, .fg select, .fg textarea { font-size: 13px; padding: 8px 10px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); font-family: inherit; width: 100%; }
+  .fg input:focus, .fg select:focus { outline: none; border-color: var(--green); }
+  .ff { grid-column: 1 / -1; }
+
+  /* Import */
+  .drop-zone { border: 1.5px dashed var(--border2); border-radius: var(--radius-lg); padding: 2rem; text-align: center; cursor: pointer; transition: background .15s; }
+  .drop-zone:hover { background: var(--bg2); }
+  .drop-zone p { font-size: 13px; color: var(--text2); margin-top: .5rem; }
+  .drop-zone p.hint { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .maptbl { width: 100%; font-size: 13px; border-collapse: collapse; margin: .75rem 0 1rem; }
+  .maptbl th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 0.5px solid var(--border); }
+  .maptbl td { padding: 7px 8px; border-bottom: 0.5px solid var(--border); }
+  .maptbl select { font-size: 12px; padding: 5px 8px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); min-width: 160px; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #1a1a18; color: #fff; font-size: 13px; padding: 10px 20px; border-radius: var(--radius); display: none; z-index: 999; white-space: nowrap; }
+  .toast.show { display: block; }
+
+  /* Empty */
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--text3); }
+  .empty i { font-size: 32px; margin-bottom: .5rem; display: block; }
+
+  /* Mobile */
+  @media (max-width: 700px) {
+    .app { flex-direction: column; }
+    .sidebar { width: 100%; border-right: none; border-bottom: 0.5px solid var(--border); flex-direction: row; flex-wrap: wrap; padding: 1rem; gap: 1rem; }
+    .api-section { margin-top: 0; width: 100%; }
+    .main { padding: 1rem; }
+    .fg { grid-template-columns: 1fr; }
+    .ff { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-name">Sales Clube</div>
+        <div class="brand-sub">Prospecção InCompany</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sidebar-section">Pipeline</div>
+      <button class="sidebar-btn active" onclick="setFilter('',this)"><i class="ti ti-layout-list"></i> Todos os prospectos</button>
+      <button class="sidebar-btn" onclick="setFilter('Novo lead',this)"><i class="ti ti-circle-dot"></i> Novos leads</button>
+      <button class="sidebar-btn" onclick="setFilter('Contato feito',this)"><i class="ti ti-phone"></i> Contato feito</button>
+      <button class="sidebar-btn" onclick="setFilter('Proposta enviada',this)"><i class="ti ti-file-text"></i> Proposta enviada</button>
+      <button class="sidebar-btn" onclick="setFilter('Em negociação',this)"><i class="ti ti-arrows-exchange"></i> Em negociação</button>
+      <button class="sidebar-btn" onclick="setFilter('Ganho',this)"><i class="ti ti-trophy"></i> Ganhos</button>
+    </div>
+
+    <div>
+      <div class="sidebar-section">Ações</div>
+      <button class="sidebar-btn" onclick="toggleAdd()"><i class="ti ti-plus"></i> Novo prospecto</button>
+      <button class="sidebar-btn" onclick="toggleImp()"><i class="ti ti-file-import"></i> Importar planilha</button>
+    </div>
+
+    <div class="api-section">
+      <div class="api-box">
+        <div class="api-label">Chave da API Anthropic</div>
+        <input class="api-input" type="password" id="apiKeyInput" placeholder="sk-ant-..." />
+        <button class="api-save" onclick="saveApiKey()">Salvar chave</button>
+        <div class="api-status" id="apiStatus">Não configurada</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="toast" id="toast"></div>
+
+    <!-- Stats -->
+    <div class="stats" id="statsBar"></div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span class="page-title" id="pageTitle">Todos os prospectos</span>
+      </div>
+    </div>
+
+    <!-- Import form -->
+    <div class="form-card" id="impZone">
+      <div class="sec-label">Importar planilha (.xlsx ou .csv)</div>
+      <div id="impStep1">
+        <div class="drop-zone" onclick="document.getElementById('fi').click()" ondragover="event.preventDefault()" ondrop="handleDrop(event)">
+          <i class="ti ti-table-import" style="font-size:32px;color:var(--text3)"></i>
+          <p>Clique para selecionar ou arraste o arquivo aqui</p>
+          <p class="hint">Formatos aceitos: .xlsx, .xls, .csv</p>
+          <input type="file" id="fi" accept=".xlsx,.xls,.csv" onchange="handleFile(event)" style="display:none">
+        </div>
+      </div>
+      <div id="impStep2" style="display:none">
+        <div id="impPrev" style="font-size:13px;color:var(--text2);margin-bottom:.75rem;padding:.6rem .85rem;background:var(--bg2);border-radius:var(--radius)"></div>
+        <div class="sec-label">Mapeie as colunas</div>
+        <table class="maptbl"><thead><tr><th>Campo do painel</th><th>Coluna da sua planilha</th></tr></thead><tbody id="mapRows"></tbody></table>
+        <div style="display:flex;gap:8px">
+          <button class="btn primary" onclick="doImport()"><i class="ti ti-check"></i> Importar</button>
+          <button class="btn" onclick="resetImp()"><i class="ti ti-arrow-left"></i> Voltar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add form -->
+    <div class="form-card" id="addForm">
+      <div class="sec-label" style="margin-bottom:.75rem">Novo prospecto</div>
+      <div class="fg">
+        <input id="fEmp" placeholder="Empresa *" />
+        <input id="fCon" placeholder="Nome do contato" />
+        <input id="fCar" placeholder="Cargo" />
+        <input id="fTel" placeholder="Telefone / WhatsApp" />
+        <input id="fEml" placeholder="E-mail" />
+        <input id="fSeg" placeholder="Segmento / setor" />
+        <input id="fTam" placeholder="Porte (ex: 200 func.)" />
+        <select id="fStt">
+          <option value="Novo lead">Novo lead</option>
+          <option value="Contato feito">Contato feito</option>
+          <option value="Proposta enviada">Proposta enviada</option>
+          <option value="Em negociação">Em negociação</option>
+          <option value="Ganho">Ganho</option>
+        </select>
+        <input id="fDor" placeholder="Principal dor mapeada" class="ff" />
+        <input id="fObs" placeholder="Observações (opcional)" class="ff" />
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" onclick="addP()"><i class="ti ti-check"></i> Salvar</button>
+        <button class="btn" onclick="toggleAdd()">Cancelar</button>
+      </div>
+    </div>
+
+    <!-- Prospect list -->
+    <div class="prosp-list" id="prospList"></div>
+
+    <!-- Detail panel -->
+    <div class="detail" id="detailPanel">
+      <div class="dheader">
+        <div class="dav av-green" id="dAv">SC</div>
+        <div class="dtitle">
+          <h2 id="dEmp">—</h2>
+          <p id="dCon">—</p>
+        </div>
+      </div>
+      <div class="dmeta" id="dMeta"></div>
+      <div id="icpBar" style="display:none" class="icp-bar">
+        <span>Score ICP:</span>
+        <span class="badge" id="icpBadge"></span>
+        <span id="icpDesc" style="font-size:12px;color:var(--text2)"></span>
+      </div>
+      <div class="divider"></div>
+      <div class="sec-label">Inteligência comercial com IA</div>
+      <div class="ai-tabs">
+        <button class="ai-tab highlight active" onclick="setTab(this,'estudo')"><i class="ti ti-world-search"></i> Estudo do cliente</button>
+        <button class="ai-tab" onclick="setTab(this,'icp')"><i class="ti ti-target"></i> Validar ICP</button>
+        <button class="ai-tab" onclick="setTab(this,'produto')"><i class="ti ti-package"></i> Produto recomendado</button>
+        <button class="ai-tab" onclick="setTab(this,'script')"><i class="ti ti-message"></i> Script</button>
+        <button class="ai-tab" onclick="setTab(this,'followup')"><i class="ti ti-mail"></i> Follow-up</button>
+        <button class="ai-tab" onclick="setTab(this,'objecoes')"><i class="ti ti-shield"></i> Objeções</button>
+        <button class="ai-tab" onclick="setTab(this,'perguntas')"><i class="ti ti-help"></i> Diagnóstico</button>
+      </div>
+      <div class="ai-out" id="aiOut"><span class="placeholder">Selecione uma aba e clique em <strong>Gerar</strong> — vou pesquisar a empresa na web e cruzar com o portfólio da Sales Clube.</span></div>
+      <div class="ai-loading" id="aiLoad"><div class="spin"></div> <span id="aiLoadTxt">Processando...</span></div>
+      <div class="ai-actions">
+        <button class="btn primary" onclick="runAI()" id="aiBtn"><i class="ti ti-sparkles"></i> Gerar</button>
+        <button class="btn" onclick="copyOut()"><i class="ti ti-copy"></i> Copiar</button>
+        <button class="btn" onclick="changeStatus()"><i class="ti ti-refresh"></i> Avançar status</button>
+        <button class="btn danger" onclick="delP()"><i class="ti ti-trash"></i> Remover</button>
+      </div>
+      <div class="divider"></div>
+      <div class="sec-label">Anotações internas</div>
+      <textarea class="notes" id="dNotes" rows="3" placeholder="Registre pontos da conversa, próximos passos, decisores..." oninput="saveNotes()"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+const SK = 'salesclube_prospectos_v3';
+const API_KEY_SK = 'salesclube_api_key';
+const COLORS = ['av-green','av-blue','av-amber','av-coral','av-purple'];
+const SB = {'Novo lead':'b-novo','Contato feito':'b-contato','Proposta enviada':'b-prop','Em negociação':'b-neg','Ganho':'b-ganho'};
+const FL = {empresa:'Empresa',contato:'Nome do contato',cargo:'Cargo',telefone:'Telefone',email:'E-mail'};
+
+let prospectos = [], selId = null, curTab = 'estudo', curFilter = '', impH = [], impR = [];
+
+const PORTFOLIO = `PORTFÓLIO SALES CLUBE INCOMPANY — USE COMO BASE PARA RECOMENDAÇÕES:
+
+TRILHAS DE DESENVOLVIMENTO:
+1. Performance & Previsibilidade — estruturar funil, pipeline, forecast, CRM, indicadores e rituais de gestão comercial.
+2. Liderança & Governança — líderes comerciais presos no operacional, sem linguagem comum. Gestão de performance, cultura de resultado, desenvolvimento de pessoas.
+3. Venda Consultiva & Valor — times que dependem de desconto para fechar, não defendem margem. Formatos: Workshop(2-4h), Imersão(8h), Programa(4-8 encontros), Enterprise Sales(60-90 dias), War Room mensal(retainer).
+4. IA Aplicada à Operação — IA no processo comercial: prospecção, CRM, produtividade, eficiência operacional.
+
+SALES EXECUTION INCOMPANY (nível operacional — 3 especializações):
+- Sales Development: SDR/BDR, prospecção, qualificação
+- Sales Performance: conversão, venda consultiva, pipeline
+- Customer Growth: KAM, expansão, retenção, LTV
+
+FORMATOS DISPONÍVEIS:
+- Imersão: 8h — ativação rápida
+- Programa: 16h — desenvolvimento estruturado
+- Jornada: 24h+ — transformação contínua
+- Workshop: 2-4h — tema específico
+- Enterprise Sales: 60-90 dias — venda complexa e account planning
+- War Room Mensal: retainer — governança executiva recorrente
+- Projeto Customizado: sob medida — operações complexas
+
+PRECIFICAÇÃO (faixas orientativas por porte):
+- ICP C (5-10 vendedores): R$20k–R$80k
+- ICP B (10-20 vendedores): R$60k–R$200k
+- ICP A (20+ vendedores): R$120k–R$500k+
+Markup total sobre custo: ~34% (7% impostos + 2% comissão + 20% ADM + 5% contingência). Margem desejada: 30%. Margem mínima: 20%.
+
+PROFESSORES E CACHÊS:
+- Luiz Paulo (Gestão/Governança): R$10k/dia
+- Hélio Azevedo (Diagnóstico/Treinamentos): R$15k/dia + R$2k preparação
+- Felipe Feldens (Venda Consultiva): R$15k/dia + R$2k preparação
+- Eduardo Marostica (Gestão Comercial): R$10k/dia
+- Flávio Maneira (Liderança Comercial): R$10k/dia
+- Gustavo Malavota (Vendas/Palestras): R$21k/dia
+- Thiago Bezerra (Conteúdo/Webinars): R$500 presencial / R$250/h online
+- Viviane Machado (Facilitação/Conteúdo): R$500 presencial / R$250/h online
+
+ICP IDEAL:
+- Tipo: B2B com operação comercial estruturada
+- Faturamento: R$50M–R$500M/ano
+- Time comercial: 10+ vendedores
+- Estrutura: liderança comercial definida, metas claras
+- Cultura: histórico de treinamentos, abertura a parceiros
+- Segmentos prioritários: indústria, tecnologia, serviços B2B, construção, agronegócio, logística, SaaS
+- Momentos de aderência: crescimento acelerado, transformação comercial, evolução de maturidade
+- Decisores: Diretor Comercial / CRO / Head de Vendas / CEO / Sócios / RH / T&D / L&D
+
+FILTRO RÁPIDO ICP (5 critérios):
+1. É B2B com operação estruturada?
+2. Faturamento entre R$50M–R$500M?
+3. Time de 10+ vendedores?
+4. Existe sponsor identificado?
+5. Há cultura favorável a desenvolvimento?
+→ 4-5 SIM = ICP FORTE → agendar diagnóstico
+→ 2-3 SIM = ICP PARCIAL → projeto pontual
+→ 0-1 SIM = FORA DO ICP
+
+CASES DE SUCESSO:
+- Bayer (multinacional): 8h presencial + 3 online, 15 líderes → linguagem comum de liderança
+- Consórcio Honda (nacional): 16h presencial, consultores/gestores → método regional + liderança autônoma
+- Luza Group (engenharia/TI): 6 meses híbrido, C-level + time → playbook, CRM, forecast ativo
+- Grupo JGV/Horsch (agro/dealers): jornada pré-Agrishow → performance em feira
+- Rodobens (consórcio/seguros): 12-15 meses, 630 pessoas, online — em andamento
+- Omnibees (hospitalidade/tech): desenvolvimento de líderes → proposta aprovada R$88.200
+- ICL (indústria/logística): IA Aplicada à Operação → R$145.000
+- Unicred Centro Sul (cooperativa financeira): programa estruturado → R$314.125
+- Correios (SDR): múltiplas turmas → R$16.950 a R$63.980`;
+
+// Utilities
+function initials(s){return s.split(' ').slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'??';}
+function colorFor(id){return COLORS[parseInt(id.replace(/\D/g,'').slice(-4)||'0',10)%COLORS.length];}
+function fmtDate(d){try{return new Date(d).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});}catch(e){return '';}}
+function toast(msg,dur=2500){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),dur);}
+
+// Storage
+function loadData(){
+  try{const r=localStorage.getItem(SK);if(r)prospectos=JSON.parse(r);}catch(e){}
+  if(!prospectos.length)prospectos=getSample();
+  loadApiKey();
+  renderAll();
+}
+function saveData(){try{localStorage.setItem(SK,JSON.stringify(prospectos));}catch(e){}}
+function loadApiKey(){
+  const k=localStorage.getItem(API_KEY_SK)||'';
+  document.getElementById('apiKeyInput').value=k;
+  document.getElementById('apiStatus').textContent=k?'✓ Chave salva':'Não configurada';
+  document.getElementById('apiStatus').className='api-status'+(k?' ok':'');
+}
+function saveApiKey(){
+  const k=document.getElementById('apiKeyInput').value.trim();
+  if(!k){toast('Cole sua chave da API primeiro.');return;}
+  localStorage.setItem(API_KEY_SK,k);
+  document.getElementById('apiStatus').textContent='✓ Chave salva';
+  document.getElementById('apiStatus').className='api-status ok';
+  toast('Chave salva com sucesso!');
+}
+function getApiKey(){return localStorage.getItem(API_KEY_SK)||'';}
+
+function getSample(){
+  return [
+    {id:'p1',empresa:'Ambev',contato:'Renata Faria',cargo:'Head de T&D',telefone:'',email:'renata.faria@ambev.com.br',segmento:'Bebidas / FMCG',tamanho:'50.000+ func.',status:'Contato feito',dor:'Jornada de desenvolvimento para líderes de vendas regionais',obs:'',notes:'Reunião inicial feita. Aguardando briefing da área.',createdAt:'2026-06-10',icpScore:''},
+    {id:'p2',empresa:'Geopixel',contato:'Marcos Oliveira',cargo:'Diretor Comercial',telefone:'(11) 98800-0001',email:'',segmento:'Tecnologia / SaaS',tamanho:'300 func.',status:'Proposta enviada',dor:'Aumentar taxa de conversão da equipe de campo',obs:'',notes:'Proposta enviada em 05/06.',createdAt:'2026-06-05',icpScore:''},
+    {id:'p3',empresa:'Amplexa',contato:'Patricia Lemos',cargo:'Gerente de RH',telefone:'',email:'patricia@amplexa.com.br',segmento:'Serviços / BPO',tamanho:'1.200 func.',status:'Em negociação',dor:'Onboarding comercial e capacitação de novos vendedores',obs:'',notes:'Negociando escopo.',createdAt:'2026-05-28',icpScore:'Forte'},
+    {id:'p4',empresa:'Horsch Brasil',contato:'André Braga',cargo:'CEO',telefone:'(11) 99000-1234',email:'',segmento:'Agronegócio',tamanho:'800 func.',status:'Novo lead',dor:'Performance e cultura de alta performance em vendas consultivas',obs:'',notes:'',createdAt:'2026-06-15',icpScore:''}
+  ];
+}
+
+// Render
+function renderAll(){renderStats();renderList();}
+
+function renderStats(){
+  const total=prospectos.length;
+  const bs={};prospectos.forEach(p=>{bs[p.status]=(bs[p.status]||0)+1;});
+  const g=bs['Ganho']||0,n=(bs['Em negociação']||0)+(bs['Proposta enviada']||0);
+  const taxa=total?Math.round((g/total)*100):0;
+  document.getElementById('statsBar').innerHTML=`
+    <div class="stat"><div class="stat-n">${total}</div><div class="stat-l">Total</div></div>
+    <div class="stat"><div class="stat-n">${bs['Novo lead']||0}</div><div class="stat-l"><span class="stat-dot" style="background:#1D9E75"></span>Novos leads</div></div>
+    <div class="stat"><div class="stat-n">${n}</div><div class="stat-l"><span class="stat-dot" style="background:#185FA5"></span>Em andamento</div></div>
+    <div class="stat"><div class="stat-n">${g}</div><div class="stat-l"><span class="stat-dot" style="background:#3B6D11"></span>Fechados</div></div>
+    <div class="stat"><div class="stat-n">${taxa}%</div><div class="stat-l">Conversão</div></div>
+  `;
+}
+
+function renderList(){
+  const list=curFilter?prospectos.filter(p=>p.status===curFilter):prospectos;
+  const el=document.getElementById('prospList');
+  if(!list.length){el.innerHTML='<div class="empty"><i class="ti ti-inbox"></i>Nenhum prospecto encontrado.</div>';return;}
+  el.innerHTML=list.map(p=>{
+    const ib=p.icpScore?`<span class="badge b-icp-${p.icpScore==='Forte'?'forte':p.icpScore==='Parcial'?'parcial':'fora'}" style="font-size:10px">${p.icpScore}</span>`:'';
+    return `<div class="prosp-row${selId===p.id?' active':''}" onclick="selectP('${p.id}')">
+      <div class="row-top">
+        <div class="avatar ${colorFor(p.id)}">${initials(p.empresa)}</div>
+        <div class="row-info">
+          <div class="row-name">${p.empresa}</div>
+          <div class="row-role">${p.contato}${p.cargo&&p.cargo!=='—'?' · '+p.cargo:''}</div>
+        </div>
+        <div class="row-right">${ib}<span class="badge ${SB[p.status]||'b-novo'}">${p.status}</span><span class="row-date">${fmtDate(p.createdAt)}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setFilter(f,btn){
+  curFilter=f;
+  document.querySelectorAll('.sidebar-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const titles={'':'Todos os prospectos','Novo lead':'Novos leads','Contato feito':'Contato feito','Proposta enviada':'Proposta enviada','Em negociação':'Em negociação','Ganho':'Ganhos'};
+  document.getElementById('pageTitle').textContent=titles[f]||f;
+  renderList();
+}
+
+function selectP(id){
+  selId=id;const p=prospectos.find(x=>x.id===id);if(!p)return;
+  renderList();
+  document.getElementById('dEmp').textContent=p.empresa;
+  document.getElementById('dCon').textContent=`${p.contato}${p.cargo&&p.cargo!=='—'?' · '+p.cargo:''}`;
+  document.getElementById('dAv').className=`dav ${colorFor(p.id)}`;
+  document.getElementById('dAv').textContent=initials(p.empresa);
+  const tel=p.telefone?`<div class="mi"><i class="ti ti-phone" style="font-size:13px;vertical-align:-1px;margin-right:4px"></i><span>${p.telefone}</span></div>`:'';
+  const eml=p.email?`<div class="mi"><i class="ti ti-mail" style="font-size:13px;vertical-align:-1px;margin-right:4px"></i><span>${p.email}</span></div>`:'';
+  document.getElementById('dMeta').innerHTML=`
+    ${p.segmento?`<div class="mi">Segmento <span>${p.segmento}</span></div>`:''}
+    ${p.tamanho?`<div class="mi">Porte <span>${p.tamanho}</span></div>`:''}
+    <div class="mi">Status <span>${p.status}</span></div>
+    ${p.dor?`<div class="mi">Dor principal <span>${p.dor}</span></div>`:''}
+    ${tel}${eml}
+  `;
+  if(p.icpScore){
+    document.getElementById('icpBar').style.display='flex';
+    const badge=document.getElementById('icpBadge');
+    badge.className=`badge b-icp-${p.icpScore==='Forte'?'forte':p.icpScore==='Parcial'?'parcial':'fora'}`;
+    badge.textContent=p.icpScore;
+    document.getElementById('icpDesc').textContent=p.icpScore==='Forte'?'→ Agendar diagnóstico':p.icpScore==='Fora'?'→ Fora do ICP':'→ Projeto pontual';
+  }else{document.getElementById('icpBar').style.display='none';}
+  document.getElementById('dNotes').value=p.notes||'';
+  document.getElementById('aiOut').innerHTML='<span class="placeholder">Clique em <strong>Gerar</strong> — vou pesquisar a empresa na web e cruzar com o portfólio da Sales Clube.</span>';
+  document.getElementById('detailPanel').classList.add('open');
+  document.getElementById('detailPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function setTab(btn,tab){
+  document.querySelectorAll('.ai-tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');curTab=tab;
+}
+
+// AI
+const LOAD_MSGS={estudo:'Pesquisando a empresa na web...',icp:'Validando ICP com dados reais...',produto:'Cruzando com portfólio Sales Clube...',script:'Criando script personalizado...',followup:'Redigindo follow-up...',objecoes:'Mapeando objeções...',perguntas:'Elaborando perguntas de diagnóstico...'};
+
+function buildPrompt(p,tab){
+  const ctx=`Empresa: ${p.empresa} | Contato: ${p.contato} (${p.cargo}) | Segmento: ${p.segmento||'não informado'} | Porte: ${p.tamanho||'não informado'} | Dor: ${p.dor||'não informada'} | Status pipeline: ${p.status}`;
+  const prompts={
+    estudo:`Você é consultora comercial sênior da Sales Clube, especializada em programas InCompany de desenvolvimento comercial. Faça um estudo estratégico completo sobre esta empresa para uso em prospecção. USE a ferramenta de busca na web para encontrar informações atuais e reais.
+
+PROSPECTO: ${ctx}
+
+ESTRUTURE O ESTUDO EM:
+1. **Perfil da empresa** — setor, porte real, faturamento estimado, número de funcionários, presença geográfica, produtos/serviços
+2. **Momento atual** — crescimento, expansão, desafios recentes, notícias relevantes (últimos 12 meses)
+3. **Estrutura comercial provável** — como vendem, canais, perfil do time comercial, maturidade estimada
+4. **Desafios comuns do setor** — principais dores de times de vendas nesse segmento
+5. **Fit com Sales Clube** — momento ideal para abordagem, qual dor ressoa mais, ângulo de entrada recomendado
+
+${PORTFOLIO}
+
+Use dados reais encontrados na web. Seja específico e estratégico. Evite generalidades.`,
+
+    icp:`Você é consultora comercial da Sales Clube. Avalie se esta empresa é um ICP ideal para programas InCompany. USE busca na web para validar dados reais (faturamento, porte, estrutura).
+
+PROSPECTO: ${ctx}
+
+CRITÉRIOS ICP SALES CLUBE: B2B estruturado, faturamento R$50M–R$500M, 10+ vendedores, liderança comercial definida, abertura a treinamentos. Segmentos prioritários: indústria, tecnologia, serviços B2B, construção, agronegócio, logística, SaaS.
+
+RESPONDA CADA CRITÉRIO:
+1. É B2B com operação comercial estruturada? (sim/não/parcial)
+2. Faturamento estimado entre R$50M–R$500M? (validar na web)
+3. Time estimado de 10+ vendedores? (validar na web)
+4. Há sponsor/decisor identificável?
+5. Cultura favorável a desenvolvimento?
+
+CONCLUSÃO: ICP FORTE / ICP PARCIAL / FORA DO ICP — com justificativa e próximo passo recomendado.`,
+
+    produto:`Você é consultora comercial da Sales Clube. Com base nos dados deste prospecto, recomende o produto e abordagem ideal do portfólio InCompany.
+
+PROSPECTO: ${ctx}
+
+${PORTFOLIO}
+
+ENTREGUE:
+1. **Trilha principal recomendada** e justificativa
+2. **Formato ideal** (imersão/programa/jornada/workshop) e carga horária sugerida
+3. **Faixa de investimento orientativa** com base no porte
+4. **Professor mais indicado** do roster e por quê
+5. **Como posicionar na primeira conversa** — ângulo de valor, não de produto
+6. **Case de referência** mais próximo para usar na abordagem`,
+
+    script:`Você é Juceia, KAM da Sales Clube. Crie um script de abordagem inicial personalizado e natural para este prospecto.
+
+PROSPECTO: ${ctx}
+
+${PORTFOLIO}
+
+ENTREGUE:
+**Versão LinkedIn** (até 5 linhas — conexão + contexto + gancho):
+**Versão WhatsApp** (até 3 linhas — direto ao ponto):
+
+Tom: consultivo, humano, sem floreios, sem parecer vendedora. Posicione a Sales Clube como referência, não como fornecedora.`,
+
+    followup:`Você é Juceia, KAM da Sales Clube. Crie mensagens de follow-up para retomar contato com este prospecto.
+
+PROSPECTO: ${ctx}
+
+ENTREGUE:
+**Versão WhatsApp** (2-3 linhas, natural, sem pressão):
+**Versão e-mail** (assunto + corpo curto, consultivo):
+
+O follow-up deve criar senso de oportunidade sem parecer insistente. Tom: maduro, direto, elegante.`,
+
+    objecoes:`Você é consultora comercial da Sales Clube. Mapeie as objeções reais que ${p.contato} (${p.cargo}, ${p.empresa}) provavelmente vai levantar.
+
+PROSPECTO: ${ctx}
+
+Liste as 4 principais objeções e para cada uma:
+- A objeção como o cliente vai verbalizar
+- O que está por trás dela (objeção real vs. aparente)
+- Argumento de resposta direto e elegante
+- Como avançar a conversa depois`,
+
+    perguntas:`Você é consultora comercial da Sales Clube. Gere perguntas poderosas de diagnóstico para a reunião com ${p.contato} (${p.cargo}, ${p.empresa}).
+
+PROSPECTO: ${ctx}
+
+Gere 6 perguntas que:
+- Revelam a dor profunda (não apenas o sintoma)
+- Criam reflexão e urgência no decisor
+- Posicionam a Sales Clube como parceiro estratégico
+- São consultivas, não interrogativas
+
+Para cada pergunta, indique o objetivo estratégico dela.`
+  };
+  return prompts[tab]||prompts.estudo;
+}
+
+async function runAI(){
+  const p=prospectos.find(x=>x.id===selId);if(!p)return;
+  const apiKey=getApiKey();
+  if(!apiKey){toast('Configure sua chave da API Anthropic na barra lateral.',4000);document.getElementById('apiKeyInput').focus();return;}
+  const btn=document.getElementById('aiBtn');
+  const out=document.getElementById('aiOut');
+  const load=document.getElementById('aiLoad');
+  btn.disabled=true;out.innerHTML='';
+  document.getElementById('aiLoadTxt').textContent=LOAD_MSGS[curTab]||'Processando...';
+  load.classList.add('show');
+  const useSearch=curTab==='estudo'||curTab==='icp';
+  const body={model:'claude-sonnet-4-6',max_tokens:1500,messages:[{role:'user',content:buildPrompt(p,curTab)}]};
+  if(useSearch)body.tools=[{type:'web_search_20250305',name:'web_search'}];
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify(body)
+    });
+    if(!res.ok){const err=await res.json();throw new Error(err.error?.message||'Erro na API');}
+    const data=await res.json();
+    const txt=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    out.innerHTML=txt.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/###\s(.+?)(<br>)/g,'<strong>$1</strong><br>');
+    if(curTab==='icp'&&txt){
+      const forte=/ICP FORTE/i.test(txt);const fora=/FORA DO ICP/i.test(txt);
+      p.icpScore=forte?'Forte':fora?'Fora':'Parcial';
+      saveData();renderList();
+      document.getElementById('icpBar').style.display='flex';
+      const badge=document.getElementById('icpBadge');
+      badge.className=`badge b-icp-${forte?'forte':fora?'fora':'parcial'}`;
+      badge.textContent=p.icpScore;
+      document.getElementById('icpDesc').textContent=forte?'→ Agendar diagnóstico':fora?'→ Fora do ICP':'→ Projeto pontual';
+    }
+  }catch(e){out.innerHTML=`<span style="color:var(--red-text)">Erro: ${e.message}. Verifique sua chave da API.</span>`;}
+  load.classList.remove('show');btn.disabled=false;
+}
+
+function copyOut(){
+  const t=document.getElementById('aiOut').innerText;
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Copiado!'));
+}
+function saveNotes(){const p=prospectos.find(x=>x.id===selId);if(!p)return;p.notes=document.getElementById('dNotes').value;saveData();}
+function changeStatus(){
+  const p=prospectos.find(x=>x.id===selId);if(!p)return;
+  const opts=Object.keys(SB);p.status=opts[(opts.indexOf(p.status)+1)%opts.length];
+  saveData();renderAll();selectP(p.id);toast(`Status: ${p.status}`);
+}
+function delP(){
+  if(!confirm('Remover este prospecto?'))return;
+  prospectos=prospectos.filter(x=>x.id!==selId);selId=null;
+  document.getElementById('detailPanel').classList.remove('open');
+  saveData();renderAll();
+}
+function toggleAdd(){
+  document.getElementById('addForm').classList.toggle('open');
+  document.getElementById('impZone').classList.remove('open');
+}
+function toggleImp(){
+  document.getElementById('impZone').classList.toggle('open');
+  document.getElementById('addForm').classList.remove('open');
+  if(document.getElementById('impZone').classList.contains('open'))resetImp();
+}
+function addP(){
+  const emp=document.getElementById('fEmp').value.trim();
+  if(!emp){alert('Informe o nome da empresa.');return;}
+  const id='p'+Date.now().toString(36);
+  prospectos.unshift({id,empresa:emp,contato:document.getElementById('fCon').value.trim()||'—',cargo:document.getElementById('fCar').value.trim()||'—',telefone:document.getElementById('fTel').value.trim(),email:document.getElementById('fEml').value.trim(),segmento:document.getElementById('fSeg').value.trim(),tamanho:document.getElementById('fTam').value.trim(),status:document.getElementById('fStt').value,dor:document.getElementById('fDor').value.trim(),obs:document.getElementById('fObs').value.trim(),notes:'',icpScore:'',createdAt:new Date().toISOString().slice(0,10)});
+  ['fEmp','fCon','fCar','fTel','fEml','fSeg','fTam','fDor','fObs'].forEach(i=>{document.getElementById(i).value='';});
+  document.getElementById('addForm').classList.remove('open');
+  saveData();renderAll();selectP(id);toast('Prospecto adicionado!');
+}
+function handleDrop(e){e.preventDefault();const f=e.dataTransfer.files[0];if(f)processFile(f);}
+function handleFile(e){const f=e.target.files[0];if(f)processFile(f);}
+function processFile(file){
+  const reader=new FileReader();const isCSV=file.name.toLowerCase().endsWith('.csv');
+  reader.onload=function(e){
+    let headers=[],rows=[];
+    if(isCSV){const lines=e.target.result.split('\n').filter(l=>l.trim());headers=lines[0].split(/[,;\t]/).map(h=>h.trim().replace(/^"|"$/g,''));rows=lines.slice(1).map(l=>l.split(/[,;\t]/).map(c=>c.trim().replace(/^"|"$/g,'')));}
+    else{const wb=XLSX.read(e.target.result,{type:'binary'});const ws=wb.Sheets[wb.SheetNames[0]];const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});headers=data[0].map(h=>String(h).trim());rows=data.slice(1).filter(r=>r.some(c=>c!==''));}
+    impH=headers;impR=rows;showMap(headers,rows.length,file.name);
+  };
+  if(isCSV)reader.readAsText(file,'UTF-8');else reader.readAsBinaryString(file);
+}
+function showMap(headers,rowCount,filename){
+  document.getElementById('impStep1').style.display='none';
+  document.getElementById('impStep2').style.display='block';
+  document.getElementById('impPrev').innerHTML=`<i class="ti ti-file-check" style="font-size:15px;vertical-align:-2px;margin-right:6px"></i><strong>${filename}</strong> — ${rowCount} linha(s) detectada(s). Mapeie as colunas abaixo:`;
+  const hints={empresa:'empresa',contato:'contato',cargo:'cargo',telefone:'telefone',email:'e-mail'};
+  document.getElementById('mapRows').innerHTML=Object.entries(FL).map(([k,l])=>{
+    const auto=headers.findIndex(h=>h.toLowerCase().includes(hints[k]));
+    return `<tr><td><strong>${l}</strong></td><td><select id="map_${k}"><option value="">— não importar —</option>${headers.map((h,i)=>`<option value="${i}"${auto===i?' selected':''}>${h}</option>`).join('')}</select></td></tr>`;
+  }).join('');
+}
+function doImport(){
+  const fk=['empresa','contato','cargo','telefone','email'];
+  const mp={};fk.forEach(k=>{const v=document.getElementById('map_'+k).value;if(v!=='')mp[k]=parseInt(v);});
+  if(mp.empresa===undefined){alert('Mapeie pelo menos a coluna Empresa.');return;}
+  let count=0;
+  impR.forEach(row=>{
+    const emp=(row[mp.empresa]||'').toString().trim();if(!emp)return;
+    const id='imp'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    prospectos.push({id,empresa:emp,contato:(mp.contato!==undefined?row[mp.contato]:'').toString().trim()||'—',cargo:(mp.cargo!==undefined?row[mp.cargo]:'').toString().trim()||'—',telefone:(mp.telefone!==undefined?row[mp.telefone]:'').toString().trim()||'',email:(mp.email!==undefined?row[mp.email]:'').toString().trim()||'',segmento:'',tamanho:'',status:'Novo lead',dor:'',obs:'',notes:'',icpScore:'',createdAt:new Date().toISOString().slice(0,10)});
+    count++;
+  });
+  saveData();renderAll();document.getElementById('impZone').classList.remove('open');resetImp();toast(`${count} prospectos importados!`);
+}
+function resetImp(){
+  document.getElementById('impStep1').style.display='block';
+  document.getElementById('impStep2').style.display='none';
+  document.getElementById('fi').value='';impH=[];impR=[];
+}
+
+loadData();
+</script>
+</body>
+</html>
